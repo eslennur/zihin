@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zihin çöplüğü</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zihin">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap">
+<style>
+/* VOICE: kişisel, sakin, defter kenarına karalanmış gibi.
+   IDEA: beyaz kağıda tükenmez kalemle çizilmiş zihin haritaları; her konu ayrı bir beyin.
+   PICTURE: ana sayfada yana kaydırılan büyük el çizimi beyinler; birine dokununca küçülür, etrafında beyincikler.
+   COLOUR and TYPE: beyaz kağıt, siyah mürekkep, tek vurgu mavi tükenmez; Caveat + Patrick Hand.
+   LAYOUT: tam ekran tuval; not açılınca ortada bir klasör kağıdı. */
+:root{color-scheme:light;--bg:#fff;--ink:#1b1b1b;--soft:#6b6b6b;--pen:#1f4fd1;--line:#d9d9d9}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 "Patrick Hand",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+.sk{border:2px solid var(--ink);border-radius:255px 15px 225px 15px/15px 225px 15px 255px;background:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:4px 14px;cursor:pointer;font-size:18px}
+.btn:hover{background:#f4f4f4}.btn[disabled]{opacity:.35;cursor:default}
+:focus-visible{outline:2px dashed var(--pen);outline-offset:3px}
+.plain{border:0;background:none;cursor:pointer;padding:0}
+#top{position:fixed;top:0;left:0;right:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(4vw,14px) 12px;pointer-events:none}
+#top>*{pointer-events:auto}
+h1{margin:0;font:700 34px/1.05 Caveat,cursive;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#backB{display:none}.mapview #backB{display:inline-flex}.mapview #acct{display:none!important}
+#acct{display:none;font-size:16px;min-height:40px}#acct.need{border-color:var(--pen);color:var(--pen)}
+#stat{position:fixed;left:max(4vw,14px);bottom:10px;font-size:14px;color:var(--soft);pointer-events:none;z-index:2}
+/* ana sayfa: kaydırılan beyinler */
+#home{position:fixed;inset:0;height:100dvh}
+#slides{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+#slides::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:70px 56px 70px}
+.slide svg{display:block;width:min(70vw,58vh,520px);height:auto;overflow:visible}
+.bbtn{border-radius:50%;transition:transform .25s}.bbtn:hover{transform:scale(1.03) rotate(-1deg)}
+.bname{font:700 clamp(32px,7vw,48px)/1.1 Caveat,cursive;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:2px dashed transparent}
+.bname:hover{border-bottom-color:var(--line)}
+.cnt{color:var(--soft);font-size:17px}
+.newb{width:min(52vw,40vh,340px);aspect-ratio:1;border-radius:52% 48% 50% 46%/47% 53% 45% 55%;border:2.5px dashed var(--ink);display:grid;place-items:center;font:700 34px/1.1 Caveat,cursive;background:#fff;cursor:pointer;text-align:center}
+.newb:hover{background:#f6f6f6}
+.arr{position:fixed;top:50%;z-index:2;width:48px;height:48px;padding:0;margin-top:-24px;font:700 28px/1 Caveat,cursive}
+#prev{left:max(2vw,8px)}#next{right:max(2vw,8px)}
+#dots{position:fixed;left:0;right:0;bottom:36px;display:flex;justify-content:center;gap:8px;z-index:2}
+#dots i{width:9px;height:9px;border:1.5px solid var(--ink);border-radius:50% 45% 55% 50%}#dots i.on{background:var(--ink)}
+.mapview #home,.mapview .arr,.mapview #dots{display:none}
+/* harita */
+#map{position:fixed;inset:0;width:100%;height:100dvh;display:none;touch-action:manipulation}
+.mapview #map{display:block}
+#hint{position:fixed;left:0;right:0;bottom:12vh;text-align:center;font:600 28px Caveat,cursive;color:var(--soft);pointer-events:none;display:none}
+.mapview #hint{display:block}
+#add{position:fixed;right:max(4vw,16px);bottom:max(3vh,16px);width:64px;height:64px;font:700 40px/1 Caveat,cursive;padding:0;opacity:0;transform:scale(.6);pointer-events:none;transition:.3s;z-index:2}
+.mapopen #add{opacity:1;transform:none;pointer-events:auto}
+.node{transform-box:fill-box;transform-origin:center;opacity:0;transform:scale(.3);transition:opacity .35s,transform .4s cubic-bezier(.3,1.5,.6,1);pointer-events:none;cursor:pointer}
+.ln{opacity:0;transition:opacity .4s}
+#map.open .node{opacity:1;transform:none;pointer-events:auto}#map.open .ln{opacity:1}
+.node:hover .b1{stroke:var(--pen)}
+.node text{font-family:Caveat,cursive;font-weight:700;fill:var(--ink);text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+#brain{cursor:pointer}
+/* klasör */
+#ed{position:fixed;inset:0;z-index:5;background:rgba(255,255,255,.82);display:flex;justify-content:center;align-items:flex-start;padding:max(2vh,8px,env(safe-area-inset-top)) 10px max(2vh,8px);opacity:0;pointer-events:none;transition:opacity .25s}
+#ed.on{opacity:1;pointer-events:auto}
+.fold{position:relative;width:min(780px,100%);height:calc(100% - 30px);display:flex;flex-direction:column;margin-top:30px;transform:translateY(16px) scale(.97);transition:transform .3s}
+#ed.on .fold{transform:none}
+.tab{position:absolute;top:-30px;left:18px;height:34px;max-width:60%;padding:2px 18px 0;border-bottom:0;border-radius:14px 20px 0 0/14px 18px 0 0;font:700 22px/30px Caveat,cursive;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paper{flex:1;display:flex;flex-direction:column;overflow:hidden;box-shadow:4px 5px 0 rgba(0,0,0,.08)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1.5px dashed var(--line)}
+.bar .grow{flex:1;font-size:14px;color:var(--soft);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ttl{width:100%;border:0;border-bottom:2px solid var(--ink);padding:10px 4px 4px;font:700 clamp(30px,6vw,44px)/1.1 Caveat,cursive;background:transparent;outline:none}
+.body{flex:1;overflow-y:auto;padding:8px clamp(12px,4vw,34px) 30px}
+.blk{position:relative;margin:12px 0}
+.blk textarea{width:100%;border:0;resize:none;outline:none;background:repeating-linear-gradient(#fff 0 30px,#e8eefc 30px 31px);line-height:31px;font-size:19px;padding:0 2px;min-height:62px;overflow:hidden}
+.blk.first textarea{min-height:248px}
+.blk img,.blk video{display:block;max-width:100%;max-height:60vh;border-radius:6px;border:2px solid var(--ink);background:#fafafa}
+.ph{padding:26px;text-align:center;color:var(--soft);border:2px dashed var(--line);border-radius:8px}
+.ctl{display:flex;gap:4px;justify-content:flex-end;margin-top:4px}
+.ctl button{min-width:44px;min-height:36px;border:0;background:none;color:var(--soft);cursor:pointer;font-size:16px}
+.ctl button:hover{color:var(--ink)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;padding:10px 12px;border-top:1.5px dashed var(--line)}
+.foot input{display:none}
+/* pencere */
+#dlg{position:fixed;inset:0;z-index:9;display:none;place-items:center;background:rgba(255,255,255,.75);padding:16px}
+#dlg.on{display:grid}
+#dlg .sk{padding:20px 22px;width:min(380px,100%);text-align:center}
+#dlg p{margin:0 0 14px;font-size:20px}
+#dlgi{width:100%;margin:0 0 16px;border:0;border-bottom:2px solid var(--ink);font:700 30px/1.2 Caveat,cursive;text-align:center;outline:none;padding:4px}
+#dlgb{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#dlgb .warn{color:#b3261e;border-color:#b3261e}
+@media(max-width:600px){h1{font-size:28px}.bar .grow{order:9;flex-basis:100%;text-align:left}.btn{font-size:17px;padding:4px 10px}.slide{padding-inline:20px}.arr{top:auto;bottom:22px;margin:0}#dots{bottom:38px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="r0" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+  <filter id="r1" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter>
+  <filter id="r2" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="23"/><feDisplacementMap in="SourceGraphic" scale="3.6"/></filter>
+  <filter id="r3" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="37"/><feDisplacementMap in="SourceGraphic" scale="4.4"/></filter>
+  <g id="brainArt" fill="none" stroke="#1b1b1b" stroke-linecap="round" stroke-linejoin="round">
+    <g id="bp" stroke-width="2.4"><path d="M-70 30C-95 25-100-5-85-20C-95-45-70-65-45-58C-35-78-5-80 10-68C25-82 55-75 62-55C85-55 98-30 88-10C102 5 95 30 75 35C72 52 50 60 35 50C25 62 0 62-8 50C-25 60-55 52-60 38C-66 38-70 34-70 30Z"/>
+    <path d="M30 52C33 64 30 74 22 84M45 48C48 62 50 72 46 84M60 40C72 54 58 64 45 54"/>
+    <path d="M-60-20C-45-30-30-15-40 0C-48 12-30 22-15 12M-30-50C-15-40-20-25-5-25C10-25 12-45 25-40M20-20C35-30 50-15 45 0C40 15 60 20 70 10M-15 10C0 0 10 15 25 10C35 6 35 25 50 28M55-45C50-30 65-25 72-30M-75 10C-65 20-55 15-50 28M-58-45C-50-38-55-30-48-26"/></g>
+    <use href="#bp" transform="translate(1.6 1.2) rotate(.6)" stroke-width="1.1" opacity=".75"/>
+  </g>
+</defs></svg>
+
+<div id="home"><div id="slides" aria-label="Beyinler"></div></div>
+<button class="arr btn sk" id="prev" aria-label="Önceki beyin">‹</button>
+<button class="arr btn sk" id="next" aria-label="Sonraki beyin">›</button>
+<div id="dots" aria-hidden="true"></div>
+
+<svg id="map" aria-label="Zihin haritası">
+  <g id="links" filter="url(#r0)"></g><g id="nodes"></g>
+  <g id="brain" role="button" tabindex="0" aria-label="Beyinlere dön"><ellipse rx="105" ry="88" fill="transparent"/><use id="brainUse" href="#brainArt" filter="url(#r0)"/></g>
+</svg>
+<div id="hint"></div>
+
+<div id="top"><h1 id="h1">Zihin çöplüğü</h1><button id="backB" class="btn sk">← beyinler</button><button id="acct" class="btn sk">Google ile giriş</button></div>
+<div id="stat">yükleniyor…</div>
+<button id="add" class="btn sk" aria-label="Yeni düşünce">+</button>
+
+<div id="ed" aria-hidden="true"><div class="fold">
+  <div class="tab sk" id="tabt">düşünce</div>
+  <div class="paper sk">
+    <div class="bar">
+      <button class="btn sk" id="back">← geri</button>
+      <span class="grow" id="est">kaydedildi</span>
+      <button class="btn sk" id="undo" title="Geri al (Ctrl+Z)">↶ geri al</button>
+      <button class="btn sk" id="redo" title="Yinele (Ctrl+Y)">↷</button>
+      <button class="btn sk" id="del">sil</button>
+    </div>
+    <div class="body" id="body">
+      <input id="ttl" maxlength="40" placeholder="kısa başlık…" autocomplete="off">
+      <div id="blocks"></div>
+    </div>
+    <div class="foot">
+      <label class="btn sk">+ resim / video / gif<input type="file" id="file" accept="image/*,video/*" multiple></label>
+    </div>
+  </div>
+</div></div>
+<div id="dlg" role="dialog" aria-modal="true"><div class="sk"><p id="dlgt"></p><input id="dlgi" maxlength="30" autocomplete="off"><div id="dlgb"></div></div></div>
+
+<script>
+{
+/* ===== AYAR: Google Cloud'dan aldığın OAuth Client ID'yi buraya yapıştır ===== */
+const CLIENT_ID='';
+/* ========================================================================== */
+const SCOPE='https://www.googleapis.com/auth/drive.appdata';
+const REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
+
+const $=s=>document.querySelector(s);
+const map=$('#map'),links=$('#links'),nodesG=$('#nodes'),brain=$('#brain'),hint=$('#hint'),stat=$('#stat'),slides=$('#slides'),B=document.body,acct=$('#acct');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let notes={},brains={},isOpen=false,W=0,H=0,vb=[0,0,1,1],bs=1,anim=0,curB=null,cur=null,homeSig='';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const brainOf=n=>n.brain||'b0';
+const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+function setStat(t){stat.textContent=t}
+const hhmm=()=>new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+
+/* ---------- cihazdaki kayıt (IndexedDB) ---------- */
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open('zihin',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+  const tx=(m,f)=>open().then(db=>new Promise((ok,no)=>{const t=db.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}));
+  return{get:k=>tx('readonly',s=>s.get(k)),set:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
+let all={},meta={known:[],del:[],pend:[]},pT=0;
+function persist(){clearTimeout(pT);pT=setTimeout(()=>Promise.all([idb.set('items',all),idb.set('meta',meta)]).catch(()=>setStat('cihaza kaydedilemedi')),120)}
+function ingest(){
+  const N={},Bm={};
+  for(const v of Object.values(all)){if(!v||typeof v!=='object'||!v.id)continue;(v.kind==='brain'?Bm:N)[v.id]=v}
+  if(cur)N[cur.id]=Object.assign({},cur);
+  notes=N;brains=Bm;renderAll();
+}
+const store={
+  save:async n=>{all[n.id]=n;persist();scheduleSync()},
+  remove:async n=>{
+    delete all[n.id];const media=(n.blocks||[]).filter(b=>b.mid).map(b=>b.mid);
+    for(const m of media){idb.del('m:'+m).catch(()=>{});meta.pend=meta.pend.filter(x=>x!==m)}
+    meta.del.push({id:n.id,media});persist();scheduleSync();
+  },
+  upload:async file=>{
+    if(file.size>100*1048576)throw new Error('dosya 100 MB’tan büyük');
+    const mid=uid();await idb.set('m:'+mid,file);meta.pend.push(mid);persist();
+    return{mid,ct:file.type};
+  }
+};
+const urls={};
+async function mediaURL(b){
+  if(b.mid){
+    if(urls[b.mid])return urls[b.mid];
+    let blob=await idb.get('m:'+b.mid).catch(()=>null);
+    if(!blob&&token){try{blob=await driveDownloadMedia(b.mid);if(blob)idb.set('m:'+b.mid,blob).catch(()=>{})}catch{}}
+    if(blob)return urls[b.mid]=URL.createObjectURL(blob);
+    return'';
+  }
+  return typeof b.src==='string'&&/^data:(image|video)\//.test(b.src)?b.src:'';
+}
+
+/* ---------- Google girişi ---------- */
+let token=null,tokExp=0;
+function loadTok(){try{const o=JSON.parse(ls.get('zihin-tok')||'null');if(o&&o.exp>Date.now()+60000){token=o.t;tokExp=o.exp}}catch{}}
+function login(silent){
+  if(!CLIENT_ID)return;
+  const st=uid();ls.set('zihin-state',st);ls.set('zihin-try',String(Date.now()));
+  const q=new URLSearchParams({client_id:CLIENT_ID,redirect_uri:REDIRECT,response_type:'token',scope:SCOPE,include_granted_scopes:'true',state:st});
+  if(silent)q.set('prompt','none');
+  const go=()=>location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q);
+  if(cur){commit();save()}
+  Promise.all([idb.set('items',all),idb.set('meta',meta)]).finally(go);
+}
+function readRedirect(){
+  if(!/access_token=|error=/.test(location.hash))return;
+  const h=new URLSearchParams(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);
+  if(h.get('state')!==ls.get('zihin-state'))return;
+  ls.del('zihin-state');
+  if(h.get('access_token')){token=h.get('access_token');tokExp=Date.now()+(+h.get('expires_in')||3600)*1000-60000;ls.set('zihin-tok',JSON.stringify({t:token,exp:tokExp}));ls.set('zihin-was','1')}
+}
+function logout(){if(token)fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(token),{method:'POST'}).catch(()=>{});token=null;ls.del('zihin-tok');ls.del('zihin-was');syncAcct();setStat('çıkış yapıldı · notlar bu cihazda duruyor')}
+function syncAcct(){
+  if(!CLIENT_ID){acct.style.display='none';return}
+  acct.style.display='inline-flex';
+  if(token&&tokExp>Date.now()){acct.textContent='Drive bağlı';acct.classList.remove('need')}
+  else{token=null;acct.textContent=ls.get('zihin-was')?'Drive’a bağlan':'Google ile giriş';acct.classList.add('need')}
+}
+acct.onclick=async()=>{
+  if(!token)return login(false);
+  const r=await ask('Notların Google Drive’ında saklanıyor.',{buttons:[{l:'çıkış yap',v:'out',warn:true},{l:'şimdi eşitle',v:'sync'},{l:'kapat',v:null}]});
+  if(r.v==='sync')sync();if(r.v==='out')logout();
+};
+
+/* ---------- Google Drive ---------- */
+const API='https://www.googleapis.com/drive/v3/files',UP='https://www.googleapis.com/upload/drive/v3/files';
+async function g(url,opt={}){
+  if(!token||tokExp<Date.now()){const e=new Error('oturum yok');e.status=401;throw e}
+  opt.headers=Object.assign({Authorization:'Bearer '+token},opt.headers||{});
+  const r=await fetch(url,opt);
+  if(r.status===401){const e=new Error('oturum süresi doldu');e.status=401;throw e}
+  if(!r.ok&&r.status!==404)throw new Error('Drive hatası '+r.status);
+  return r;
+}
+async function listAll(){
+  const out=[];let pt='';
+  do{const r=await g(`${API}?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)`+(pt?'&pageToken='+encodeURIComponent(pt):''));const j=await r.json();out.push(...(j.files||[]));pt=j.nextPageToken||''}while(pt);
+  return out;
+}
+function multipart(meta,body,type){const b='zihin'+uid();return{b,blob:new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`,body,`\r\n--${b}--`])}}
+async function putItem(it,fileId){
+  const m=fileId?{appProperties:{u:String(it.updated||0)}}:{name:'i_'+it.id,parents:['appDataFolder'],appProperties:{u:String(it.updated||0)}};
+  const {b,blob}=multipart(m,JSON.stringify(it),'application/json');
+  await g(fileId?`${UP}/${fileId}?uploadType=multipart&fields=id`:`${UP}?uploadType=multipart&fields=id`,{method:fileId?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:blob});
+}
+async function putMedia(name,blob){
+  const r=await g(`${UP}?uploadType=resumable&fields=id`,{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':blob.type||'application/octet-stream'},body:JSON.stringify({name,parents:['appDataFolder']})});
+  const loc=r.headers.get('Location');if(!loc)throw new Error('yükleme başlatılamadı');
+  const r2=await fetch(loc,{method:'PUT',body:blob});if(!r2.ok)throw new Error('medya yüklenemedi '+r2.status);
+}
+let nameToId={};
+async function driveDownloadMedia(mid){
+  let id=nameToId['m_'+mid];
+  if(!id){const r=await g(`${API}?spaces=appDataFolder&fields=files(id)&q=${encodeURIComponent(`name='m_${mid}'`)}`);const j=await r.json();id=j.files&&j.files[0]&&j.files[0].id}
+  if(!id)return null;
+  const r=await g(`${API}/${id}?alt=media`);return r.ok?await r.blob():null;
+}
+let syncing=false,again=false,syT=0;
+function scheduleSync(ms=2500){clearTimeout(syT);syT=setTimeout(sync,ms)}
+async function sync(){
+  if(!token)return;
+  if(syncing){again=true;return}
+  if(!navigator.onLine){setStat('çevrimdışı · bu cihazda kayıtlı');return}
+  syncing=true;setStat('Drive ile eşitleniyor…');
+  try{
+    const files=await listAll();const by={};for(const f of files)by[f.name]=f;
+    nameToId={};for(const f of files)nameToId[f.name]=f.id;
+    // 1) silinenler
+    for(const d of meta.del.slice()){
+      for(const n of ['i_'+d.id,...(d.media||[]).map(m=>'m_'+m)])if(by[n]){await g(`${API}/${by[n].id}`,{method:'DELETE'});delete by[n]}
+      meta.del=meta.del.filter(x=>x!==d);meta.known=meta.known.filter(x=>x!==d.id);
+    }
+    // 2) yeni medya
+    for(const mid of meta.pend.slice()){
+      if(!by['m_'+mid]){const blob=await idb.get('m:'+mid).catch(()=>null);if(blob){setStat('medya Drive’a yükleniyor…');await putMedia('m_'+mid,blob)}}
+      meta.pend=meta.pend.filter(x=>x!==mid);
+    }
+    // 3) notlar ve beyinler
+    let changed=false;const remote={},deleted=new Set(meta.del.map(d=>d.id)),known=new Set(meta.known);
+    for(const f of Object.values(by))if(f.name.startsWith('i_'))remote[f.name.slice(2)]=f;
+    for(const [id,f] of Object.entries(remote)){
+      if(deleted.has(id))continue;
+      const ru=+((f.appProperties||{}).u)||0,loc=all[id],lu=loc?(loc.updated||0):-1;
+      if(cur&&cur.id===id)continue;
+      if(ru>lu){const r=await g(`${API}/${f.id}?alt=media`);if(r.ok){const o=await r.json();if(o&&typeof o==='object'){o.id=id;all[id]=o;changed=true}}}
+      else if(lu>ru)await putItem(loc,f.id);
+    }
+    for(const [id,it] of Object.entries(all)){
+      if(remote[id])continue;
+      if(known.has(id)){if(!(cur&&cur.id===id)){delete all[id];changed=true}}
+      else await putItem(it,null);
+    }
+    meta.known=Object.keys(all);persist();
+    if(changed)ingest();
+    setStat('Drive ile eşit · '+hhmm());
+  }catch(e){
+    if(e.status===401){token=null;ls.del('zihin-tok');syncAcct();setStat('Drive oturumu kapandı · yukarıdan yeniden bağlan')}
+    else setStat('eşitlenemedi · bu cihazda kayıtlı ('+(e.message||'hata')+')');
+  }
+  syncing=false;if(again){again=false;scheduleSync(500)}
+}
+addEventListener('online',()=>scheduleSync(300));
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(cur){commit();save()}}else{syncAcct();scheduleSync(300)}});
+setInterval(()=>{if(!document.hidden&&token)sync()},60000);
+
+/* ---------- beyin listesi ---------- */
+function brainList(){
+  const a=Object.values(brains).sort((x,y)=>(x.created||0)-(y.created||0));
+  return a.length?a:[{id:'b0',kind:'brain',name:'zihnim',created:0,virtual:true}];
+}
+const filt=id=>'r'+(hash(id)%4);
+async function saveBrain(b){const o={id:b.id,kind:'brain',name:b.name,created:b.created,updated:Date.now()};brains[o.id]=o;await store.save(o)}
+
+/* ---------- pencere ---------- */
+const dlg=$('#dlg'),dlgi=$('#dlgi');
+function ask(text,{input,buttons}){
+  return new Promise(res=>{
+    $('#dlgt').textContent=text;dlgi.style.display=input==null?'none':'block';dlgi.value=input||'';
+    const bx=$('#dlgb');bx.textContent='';
+    const done=v=>{dlg.classList.remove('on');dlg.onkey=null;res({v,text:dlgi.value.trim()})};
+    for(const b of buttons){const e=document.createElement('button');e.className='btn sk'+(b.warn?' warn':'');e.textContent=b.l;e.onclick=()=>done(b.v);bx.append(e)}
+    dlg.onkey=e=>{if(e.key==='Escape')done(null);else if(e.key==='Enter'&&e.target===dlgi)done(buttons[buttons.length-1].v)};
+    dlg.classList.add('on');setTimeout(()=>(input!=null?dlgi:bx.firstChild).focus(),30);
+  });
+}
+
+/* ---------- ana sayfa ---------- */
+function renderHome(){
+  const list=brainList(),cnt={};for(const n of Object.values(notes)){const k=brainOf(n);cnt[k]=(cnt[k]||0)+1}
+  const sig=JSON.stringify(list.map(b=>[b.id,b.name,cnt[b.id]||0]));
+  if(sig===homeSig)return;homeSig=sig;
+  const idx=curIdx();
+  slides.innerHTML=list.map(b=>`<section class="slide" data-b="${esc(b.id)}">
+    <button class="plain bbtn" data-open aria-label="${esc(b.name||'beyin')} beynini aç"><svg viewBox="-112 -92 224 190"><use href="#brainArt" filter="url(#${filt(b.id)})"/></svg></button>
+    <button class="plain bname" data-ren title="adını değiştir">${esc(b.name||'isimsiz')}</button>
+    <div class="cnt">${cnt[b.id]?cnt[b.id]+' düşünce':'boş · dokun ve yaz'}</div></section>`).join('')+
+    `<section class="slide"><button class="newb" id="newB">+ yeni<br>beyin</button><div class="cnt">yeni bir konu için</div></section>`;
+  $('#dots').innerHTML=list.map(()=>'<i></i>').join('')+'<i></i>';
+  slides.scrollLeft=Math.min(idx,list.length)*slides.clientWidth;syncDots();
+}
+let savedIdx=+ls.get('zihin-cop-idx')||0;
+function curIdx(){return slides.clientWidth?Math.round(slides.scrollLeft/slides.clientWidth):savedIdx}
+function syncDots(){const i=curIdx(),d=$('#dots').children;for(let k=0;k<d.length;k++)d[k].classList.toggle('on',k===i);$('#prev').disabled=i<=0;$('#next').disabled=i>=d.length-1}
+let sRaf=0;slides.addEventListener('scroll',()=>{cancelAnimationFrame(sRaf);sRaf=requestAnimationFrame(()=>{syncDots();ls.set('zihin-cop-idx',curIdx())})});
+const go=d=>{const i=Math.max(0,curIdx()+d);slides.scrollTo({left:i*slides.clientWidth,behavior:'smooth'})};
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
+slides.addEventListener('click',e=>{
+  const s=e.target.closest('.slide');if(!s)return;
+  if(e.target.closest('#newB'))return newBrain();
+  const id=s.dataset.b;if(!id)return;
+  if(e.target.closest('[data-open]'))return openBrain(id);
+  if(e.target.closest('[data-ren]'))return editBrain(id);
+});
+async function newBrain(){
+  const r=await ask('Yeni beynin adı ne olsun?',{input:'',buttons:[{l:'vazgeç',v:null},{l:'oluştur',v:'ok'}]});
+  if(r.v!=='ok')return;
+  const list=brainList();
+  if(list[0].virtual)await saveBrain(list[0]);
+  await saveBrain({id:'b'+uid(),name:r.text||'yeni beyin',created:Date.now()});
+  homeSig='';renderHome();slides.scrollTo({left:(brainList().length-1)*slides.clientWidth,behavior:'smooth'});
+}
+async function editBrain(id){
+  const b=brainList().find(x=>x.id===id);if(!b)return;
+  const r=await ask('Beynin adı',{input:b.name||'',buttons:[{l:'beyni sil',v:'del',warn:true},{l:'vazgeç',v:null},{l:'kaydet',v:'ok'}]});
+  if(r.v==='ok'&&r.text&&r.text!==b.name){await saveBrain(Object.assign({},b,{name:r.text}));renderAll()}
+  if(r.v==='del'){
+    const mine=Object.values(notes).filter(n=>brainOf(n)===id);
+    const c=await ask(`“${b.name}” ve içindeki ${mine.length} düşünce silinsin mi? Bu geri alınamaz.`,{buttons:[{l:'vazgeç',v:null},{l:'evet, sil',v:'del',warn:true}]});
+    if(c.v!=='del')return;
+    for(const n of mine){delete notes[n.id];store.remove(n)}
+    delete brains[id];if(!b.virtual)store.remove(b);
+    renderAll();
+  }
+}
+
+/* ---------- el çizimi yardımcıları ---------- */
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function rng(seed){let s=seed||1;return()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296}
+function blob(r,seed,n=8){
+  const R=rng(seed),p=[];
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2+(R()-.5)*.35,k=r*(.86+R()*.28);p.push([Math.cos(a)*k,Math.sin(a)*k])}
+  const g=i=>p[(i+n)%n],f=v=>v.toFixed(1);
+  let d=`M${f(p[0][0])} ${f(p[0][1])}`;
+  for(let i=0;i<n;i++){const a=g(i-1),b=g(i),c=g(i+1),e=g(i+2);
+    d+=`C${f(b[0]+(c[0]-a[0])/6)} ${f(b[1]+(c[1]-a[1])/6)} ${f(c[0]-(e[0]-b[0])/6)} ${f(c[1]-(e[1]-b[1])/6)} ${f(c[0])} ${f(c[1])}`}
+  return d+'Z';
+}
+function wrapTitle(t){
+  t=(t||'').trim()||'isimsiz';const L=[];let line='';
+  for(const w of t.split(/\s+/)){const x=line?line+' '+w:w;if(x.length<=10||!line)line=x;else{L.push(line);line=w}}
+  L.push(line);
+  if(L.length>2){L.length=2;L[1]=L[1].slice(0,10)+'…'}
+  return L.map(l=>l.length>13?l.slice(0,12)+'…':l);
+}
+
+/* ---------- harita ---------- */
+const NR=46,BW=0.7;
+function layout(){
+  const list=Object.values(notes).filter(n=>brainOf(n)===curB).sort((a,b)=>(a.created||0)-(b.created||0));
+  const tall=H>W*1.25,ax=tall?.86:1,ay=tall?1.22:1,pos=[];
+  let i=0,ring=0;
+  while(i<list.length){
+    const R=170+ring*118,cap=Math.max(6,Math.floor(2*Math.PI*R*Math.min(ax,ay)/(2*NR+22))),cnt=Math.min(cap,list.length-i),off=ring*.5-Math.PI/2;
+    for(let k=0;k<cnt;k++,i++){const a=off+k/cnt*Math.PI*2;pos.push({n:list[i],a,x:Math.cos(a)*R*ax,y:Math.sin(a)*R*ay})}
+    ring++;
+  }
+  return pos;
+}
+function targetView(open,pos){
+  if(!open)return{v:[-W/2,-H/2+8,W,H],s:Math.min(W*.7,H*.58,520)/224};
+  let ex=120,ey=110;for(const p of pos){ex=Math.max(ex,Math.abs(p.x)+NR+24);ey=Math.max(ey,Math.abs(p.y)+NR+24)}
+  ey+=40;const hw=Math.max(W/2,ex,ey*W/H),hh=hw*H/W;
+  return{v:[-hw,-hh,hw*2,hh*2],s:BW};
+}
+function apply(){map.setAttribute('viewBox',vb.map(n=>n.toFixed(1)).join(' '));brain.setAttribute('transform',`scale(${bs.toFixed(4)})`)}
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+function tweenTo(t,done){
+  cancelAnimationFrame(anim);
+  const v0=vb.slice(),s0=bs,t0=performance.now(),D=RM.matches?1:520;
+  const step=now=>{let k=Math.min(1,(now-t0)/D);k=k<.5?4*k*k*k:1-(-2*k+2)**3/2;
+    vb=v0.map((x,j)=>x+(t.v[j]-x)*k);bs=s0+(t.s-s0)*k;apply();if(k<1)anim=requestAnimationFrame(step);else done&&done()};
+  anim=requestAnimationFrame(step);
+}
+function renderMap(tween,done){
+  if(!curB)return;
+  W=map.clientWidth||innerWidth;H=map.clientHeight||innerHeight;
+  const pos=layout();
+  let L='',N='';
+  pos.forEach((p,i)=>{
+    const s=hash(p.n.id),dx=Math.cos(p.a),dy=Math.sin(p.a),R=rng(s);
+    const x1=dx*74,y1=dy*62,x2=p.x-dx*(NR+3),y2=p.y-dy*(NR+3),bend=(R()-.5)*60;
+    const cx=(x1+x2)/2-dy*bend,cy=(y1+y2)/2+dx*bend,dl=`style="transition-delay:${Math.min(i*30,400)}ms"`;
+    L+=`<path class="ln" ${dl} d="M${x1.toFixed(1)} ${y1.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="#1b1b1b" stroke-width="1.9" stroke-linecap="round"/>`;
+    const tl=wrapTitle(p.n.title),fs=tl.length>1?17:20;
+    N+=`<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="node" ${dl} data-id="${esc(p.n.id)}" role="button" tabindex="0" aria-label="${esc(p.n.title||'isimsiz')}">`+
+      `<circle r="${NR+6}" fill="#fff"/><g fill="none" stroke="#1b1b1b" stroke-linecap="round" filter="url(#r0)"><path class="b1" d="${blob(NR,s)}" stroke-width="2.2"/><path d="${blob(NR+2,s+7,7)}" stroke-width="1.2" opacity=".7"/></g>`+
+      tl.map((t,j)=>`<text y="${((j-(tl.length-1)/2)*fs*.95).toFixed(1)}" font-size="${fs}">${esc(t)}</text>`).join('')+`</g></g>`;
+  });
+  links.innerHTML=L;nodesG.innerHTML=N;
+  const t=targetView(isOpen,pos);
+  if(tween)tweenTo(t,done);else{cancelAnimationFrame(anim);vb=t.v;bs=t.s;apply()}
+  hint.textContent=isOpen&&!pos.length?'henüz düşünce yok · + ile ekle':'';
+}
+function renderAll(){
+  renderHome();
+  if(curB){const b=brainList().find(x=>x.id===curB);if(!b&&!cur)return closeBrain(true);if(b)$('#h1').textContent=b.name||'isimsiz';renderMap()}
+}
+function openBrain(id){
+  const b=brainList().find(x=>x.id===id);if(!b)return;
+  curB=id;isOpen=false;$('#h1').textContent=b.name||'isimsiz';$('#brainUse').setAttribute('filter',`url(#${filt(id)})`);
+  B.classList.add('mapview');map.classList.remove('open');renderMap();
+  isOpen=true;B.classList.add('mapopen');renderMap(true);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>map.classList.add('open')));
+}
+function closeBrain(now){
+  if(!curB)return;isOpen=false;B.classList.remove('mapopen');map.classList.remove('open');
+  const fin=()=>{curB=null;B.classList.remove('mapview');$('#h1').textContent='Zihin çöplüğü';homeSig='';renderHome()};
+  if(now===true)fin();else renderMap(true,fin);
+}
+brain.addEventListener('click',()=>closeBrain());$('#backB').onclick=()=>closeBrain();
+map.addEventListener('click',e=>{const n=e.target.closest('.node');if(n&&isOpen)openNote(n.dataset.id)});
+map.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const n=e.target.closest('.node');if(n){e.preventDefault();openNote(n.dataset.id)}else if(e.target===brain){e.preventDefault();closeBrain()}});
+const ro=new ResizeObserver(()=>{if(curB)renderMap();else{slides.scrollLeft=curIdx()*slides.clientWidth}});ro.observe(B);
+
+/* ---------- klasör / editör ---------- */
+const ed=$('#ed'),blocksEl=$('#blocks'),ttl=$('#ttl'),est=$('#est');
+let hist=[],hi=0,cT=0,sT=0,lastSaved='';
+const snap=()=>JSON.stringify({title:cur.title,blocks:cur.blocks});
+function openNote(id,fresh){
+  const n=notes[id];if(!n)return;
+  cur=JSON.parse(JSON.stringify(n));cur.blocks=Array.isArray(cur.blocks)?cur.blocks:[];
+  if(!cur.blocks.length||cur.blocks[0].t==='m')cur.blocks.unshift({t:'x',v:''});
+  hist=[snap()];hi=0;lastSaved=fresh?'':hist[0];
+  drawEditor();ed.classList.add('on');ed.setAttribute('aria-hidden','false');est.textContent=fresh?'yeni düşünce':'kaydedildi';
+  setTimeout(()=>(fresh?ttl:blocksEl.querySelector('textarea')||ttl).focus(),80);
+}
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+function drawEditor(focusI){
+  ttl.value=cur.title||'';$('#tabt').textContent=cur.title||'düşünce';
+  blocksEl.textContent='';
+  cur.blocks.forEach((b,i)=>{
+    const w=document.createElement('div');w.className='blk'+(i===0?' first':'');
+    if(b.t==='m'){
+      const vid=b.k==='vid',m=document.createElement(vid?'video':'img');
+      if(vid){m.controls=true;m.playsInline=true;m.preload='metadata'}else{m.alt=''}
+      const ph=document.createElement('div');ph.className='ph';ph.textContent='yükleniyor…';w.append(ph);
+      mediaURL(b).then(u=>{if(u){m.src=u;ph.replaceWith(m)}else ph.textContent=token?'bu medya bulunamadı':'bu medya Drive’a bağlanınca görünecek'});
+    }else{
+      const t=document.createElement('textarea');t.value=b.v||'';t.placeholder=i===0?'aklından geçenleri yaz…':'devam…';t.dataset.i=i;
+      t.oninput=()=>{b.v=t.value;grow(t);changed(false)};w.append(t);requestAnimationFrame(()=>grow(t));
+    }
+    if(i>0){
+      const c=document.createElement('div');c.className='ctl';
+      [['↑','yukarı',-1],['↓','aşağı',1],['×','kaldır',0]].forEach(([s,l,d])=>{const x=document.createElement('button');x.textContent=s;x.title=l;x.setAttribute('aria-label',l);
+        x.onclick=()=>{if(d){const j=i+d;if(j<1||j>=cur.blocks.length)return;[cur.blocks[i],cur.blocks[j]]=[cur.blocks[j],cur.blocks[i]]}else{const r=cur.blocks.splice(i,1)[0];if(r.t!=='m'&&(r.v||'').trim()){const p=cur.blocks[i-1];if(p&&p.t!=='m')p.v=(p.v?p.v+'\n':'')+r.v}}changed(true);drawEditor()};c.append(x)});
+      w.append(c);
+    }
+    blocksEl.append(w);
+  });
+  if(focusI!=null){const t=blocksEl.querySelector(`textarea[data-i="${focusI}"]`);if(t){t.focus();t.selectionStart=t.selectionEnd=t.value.length}}
+  syncBtns();
+}
+function syncBtns(){$('#undo').disabled=hi<=0;$('#redo').disabled=hi>=hist.length-1}
+function commit(){clearTimeout(cT);cT=0;if(!cur)return;const s=snap();if(s!==hist[hi]){hist=hist.slice(0,hi+1);hist.push(s);if(hist.length>300)hist.shift();hi=hist.length-1}syncBtns()}
+function changed(now){
+  if(now)commit();else{clearTimeout(cT);cT=setTimeout(commit,450)}
+  clearTimeout(sT);sT=setTimeout(save,600);est.textContent='yazılıyor…';
+}
+function save(){
+  clearTimeout(sT);sT=0;if(!cur)return;
+  const s=snap();if(s===lastSaved)return;lastSaved=s;
+  const n=Object.assign({},cur,{title:(cur.title||'').trim(),updated:Date.now()});notes[n.id]=n;
+  store.save(n);est.textContent='kaydedildi';
+}
+function undoRedo(d){
+  commit();const j=hi+d;if(j<0||j>=hist.length)return;
+  const fi=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.i:null;
+  hi=j;const o=JSON.parse(hist[hi]);cur.title=o.title;cur.blocks=o.blocks;drawEditor(fi);save();
+}
+function hideEd(){hist=[];hi=0;ed.classList.remove('on');ed.setAttribute('aria-hidden','true')}
+function closeEd(){
+  if(!cur)return;commit();
+  const n=cur,empty=!(n.title||'').trim()&&!n.blocks.some(b=>b.t==='m'||(b.v||'').trim());
+  if(empty){delete notes[n.id];cur=null;if(all[n.id])store.remove(n)}else{save();cur=null}
+  hideEd();renderAll();scheduleSync(300);
+}
+ttl.oninput=()=>{cur.title=ttl.value;$('#tabt').textContent=ttl.value||'düşünce';changed(false)};
+ttl.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const t=blocksEl.querySelector('textarea');t&&t.focus()}};
+$('#back').onclick=closeEd;
+$('#undo').onclick=()=>undoRedo(-1);$('#redo').onclick=()=>undoRedo(1);
+$('#file').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';
+  for(const f of files){
+    if(!/^(image|video)\//.test(f.type)){est.textContent='sadece resim, gif veya video';continue}
+    try{const r=await store.upload(f);if(!cur)return;
+      cur.blocks.push(Object.assign({t:'m',k:f.type.startsWith('video')?'vid':'img'},r));
+      changed(true);drawEditor();$('#body').scrollTop=1e9;
+    }catch(err){est.textContent='eklenemedi: '+(err&&err.message||'hata')}
+  }
+};
+$('#del').onclick=async()=>{
+  const r=await ask(`“${(cur.title||'isimsiz').trim()}” ve içindeki her şey silinsin mi? Bu geri alınamaz.`,{buttons:[{l:'vazgeç',v:null},{l:'evet, sil',v:'del',warn:true}]});
+  if(r.v!=='del'||!cur)return;
+  const n=cur;cur=null;clearTimeout(sT);clearTimeout(cT);delete notes[n.id];hideEd();renderAll();store.remove(n);
+};
+$('#add').onclick=()=>{if(!curB)return;const id='n'+uid(),now=Date.now();
+  notes[id]={id,brain:curB,title:'',blocks:[{t:'x',v:''}],created:now,updated:now};renderMap();openNote(id,true)};
+document.addEventListener('keydown',e=>{
+  if(dlg.classList.contains('on')){dlg.onkey&&dlg.onkey(e);return}
+  if(!cur){
+    if(curB&&e.key==='Escape')closeBrain();
+    else if(!curB&&!e.target.closest('input,textarea')){if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)}
+    return;
+  }
+  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+  if(mod&&k==='z'){e.preventDefault();undoRedo(e.shiftKey?1:-1)}
+  else if(mod&&k==='y'){e.preventDefault();undoRedo(1)}
+  else if(e.key==='Escape')closeEd();
+},true);
+addEventListener('pagehide',()=>{if(cur){commit();save()}});
+
+/* ---------- başlangıç ---------- */
+renderHome();
+(async()=>{
+  readRedirect();loadTok();
+  try{all=(await idb.get('items'))||{};meta=Object.assign({known:[],del:[],pend:[]},(await idb.get('meta'))||{})}catch{setStat('bu tarayıcıda kayıt yapılamıyor')}
+  ingest();syncAcct();
+  if(!CLIENT_ID)setStat('bu cihazda kayıtlı (Drive henüz ayarlanmadı)');
+  else if(token)sync();
+  else if(ls.get('zihin-was')&&navigator.onLine&&Date.now()-(+ls.get('zihin-try')||0)>10*60000)login(true);
+  else setStat(ls.get('zihin-was')?'bu cihazda kayıtlı · eşitlemek için Drive’a bağlan':'bu cihazda kayıtlı · her yerde görmek için Google ile giriş yap');
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
